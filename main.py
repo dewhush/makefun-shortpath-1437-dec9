@@ -34,7 +34,9 @@ def main():
     if len(groups) * n > 400000:
         for s, qs in groups.items():
             targets = {t for t, _ in qs}
-            left = len(targets)
+            # once one target remains, an int compare replaces the
+            # per-pop set lookup (common here: few targets per source)
+            only = qs[0][0] if len(targets) == 1 else -1
             dist = {s: 0}
             get = dist.get
             heap = [s]
@@ -42,11 +44,12 @@ def main():
                 e0 = pop(heap); d = e0 >> 15; u = e0 & 32767
                 if d != get(u):
                     continue
-                if u in targets:
+                if u == only:
+                    break
+                if only < 0 and u in targets:
                     targets.discard(u)
-                    left -= 1
-                    if not left:
-                        break
+                    if len(targets) == 1:
+                        only = next(iter(targets))
                 for e in adj[u]:
                     v = e >> 40
                     nd = d + (e & MASK)
@@ -60,8 +63,14 @@ def main():
     else:
         INF = 1 << 62
         for s, qs in groups.items():
-            targets = {t for t, _ in qs}
-            left = len(targets)
+            # few sources here, so a bytearray marker beats a set lookup
+            # on every heap pop; cleared as each target settles
+            targets = bytearray(n)
+            left = 0
+            for t, _ in qs:
+                if not targets[t]:
+                    targets[t] = 1
+                    left += 1
             dist = [INF] * n
             dist[s] = 0
             heap = [s]
@@ -69,8 +78,8 @@ def main():
                 e0 = pop(heap); d = e0 >> 15; u = e0 & 32767
                 if d != dist[u]:
                     continue
-                if u in targets:
-                    targets.discard(u)
+                if targets[u]:
+                    targets[u] = 0
                     left -= 1
                     if not left:
                         break

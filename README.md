@@ -22,13 +22,21 @@ entry wins.
   (answers can pass 2^53).
 - Distance storage is a flat list normally, but a dict when there are
   many sources (`sources × N > 400,000`), so many-source cases on small
-  components don't pay for a fresh `[INF]*N` per source.
+  components don't pay for a fresh `[INF]*N` per source. Settled-target
+  tracking matches the branch: a `bytearray` marker (cleared as each
+  target settles) in the few-source list branch, and in the dict branch
+  a plain int compare once one target remains, instead of a set lookup
+  on every heap pop in either case.
 
-Iterated over five benchmarked versions (grouped Dijkstra → micro-opts →
-packed edges + dict/list hybrid → packed heap entries → zip parsing),
-keeping only verified gains; correctness checked against brute-force
-Floyd–Warshall on hundreds of random small graphs (0-weight edges,
-unreachable, s == t, weights near 10^12) plus the kit examples.
+Iterated over benchmarked versions (grouped Dijkstra → micro-opts →
+packed edges + dict/list hybrid → packed heap entries → zip parsing →
+bytearray/last-target settled checks), keeping only verified gains;
+correctness checked against brute-force Floyd–Warshall on hundreds of
+random small graphs (0-weight edges, unreachable, s == t, weights near
+10^12), the many-source dict branch against a plain per-source
+Dijkstra reference, and the kit examples. Locally (Python 3.12 on this
+VM, startup included) the mixed-graph bench case runs at a ~116–119 ms
+median, a few percent under the previous version measured the same way.
 
 ## Run
 
